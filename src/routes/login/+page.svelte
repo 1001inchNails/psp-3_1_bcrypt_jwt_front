@@ -1,25 +1,41 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { apiRequest } from '$lib/api';
-  import { token } from '$lib/stores/auth';
+  import { goto } from "$app/navigation";
+  import { apiRequest } from "$lib/api";
+  import { token, logout } from "$lib/stores/auth";
+  import { signInSchema } from "$lib/stores/auth";
 
-  let email = '';
-  let password = '';
-  let errorMessage = '';
+  let email = "";
+  let password = "";
+  let errorMessage = "";
   let isLoading = false;
 
   async function handleSubmit() {
-    errorMessage = '';
+    errorMessage = "";
     isLoading = true;
 
-    const response = await apiRequest('/signin', 'POST', { email, password });
+    const validation = signInSchema.safeParse({ email, password });
+    if (!validation.success) {
+      errorMessage = validation.error.issues[0].message;
+      isLoading = false;
+      return;
+    }
 
-    // store token and redirect to dash (protected)
-    if (response.type === 'success' && response.token) {
+    const response = await apiRequest("login/signin", "POST", { email, password });
+
+    // store token in memory and redirect to dash (protected)
+    if (response.type === "success" && response.token) {
       token.set(response.token);
-      goto('/dashboard');
+      const verification = await apiRequest("validation/token", "GET");
+      console.log("verification:::", verification);
+
+      if (verification.valid) {
+        goto("/dashboard");
+      } else {
+        logout();
+        errorMessage = "Received invalid token. Please try again.";
+      }
     } else {
-      errorMessage = response.message || 'Login failed';
+      errorMessage = response.message || "Login failed";
     }
     isLoading = false;
   }
@@ -36,28 +52,28 @@
     <form on:submit|preventDefault={handleSubmit}>
       <div class="form-group">
         <label for="email">Email</label>
-        <input 
-          type="email" 
+        <input
+          type="email"
           id="email"
-          bind:value={email} 
-          required 
+          bind:value={email}
+          required
           placeholder="your@email.com"
         />
       </div>
 
       <div class="form-group">
         <label for="password">Password</label>
-        <input 
-          type="password" 
+        <input
+          type="password"
           id="password"
-          bind:value={password} 
-          required 
+          bind:value={password}
+          required
           placeholder="••••••••"
         />
       </div>
 
       <button type="submit" class="btn-primary" disabled={isLoading}>
-        {isLoading ? 'Logging in...' : 'Sign In'}
+        {isLoading ? "Logging in..." : "Sign In"}
       </button>
     </form>
 
@@ -68,13 +84,23 @@
 </div>
 
 <style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
   .container {
     display: flex;
     justify-content: center;
     align-items: center;
     min-height: 100vh;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family:
+      "Inter",
+      -apple-system,
+      BlinkMacSystemFont,
+      sans-serif;
   }
 
   .card {
@@ -114,7 +140,9 @@
     border: 1px solid #ddd;
     border-radius: 8px;
     font-size: 1rem;
-    transition: border 0.2s, box-shadow 0.2s;
+    transition:
+      border 0.2s,
+      box-shadow 0.2s;
     box-sizing: border-box;
   }
 

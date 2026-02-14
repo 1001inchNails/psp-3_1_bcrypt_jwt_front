@@ -1,15 +1,15 @@
 <!-- this will protect all pages under this folder  -->
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
-  import { token } from '$lib/stores/auth';
-  import { get } from 'svelte/store';
 
-  onMount(() => {
-    if (!get(token)) {
-      goto('/login');
-    }
+  import { onMount } from 'svelte';
+  import { apiRequest } from '$lib/api';
+
+  // token validation request on mount
+  // redirects to login if theres no token
+  onMount(async () => {
+    await apiRequest("validation/token", "GET");
   });
+
 </script>
 
 <slot />

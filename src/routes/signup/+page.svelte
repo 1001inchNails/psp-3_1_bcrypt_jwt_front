@@ -1,7 +1,8 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { apiRequest } from '$lib/api';
-  import { token } from '$lib/stores/auth';
+  import { token, logout } from '$lib/stores/auth';
+  import { signUpSchema } from "$lib/stores/auth";
 
   let name = '';
   let email = '';
@@ -13,12 +14,27 @@
     errorMessage = '';
     isLoading = true;
 
-    const response = await apiRequest('/signup', 'POST', { name, email, password });
+    const validation = signUpSchema.safeParse({ name, email, password });
+    if (!validation.success) {
+      errorMessage = validation.error.issues[0].message;
+      isLoading = false;
+      return;
+    }
 
-    // store token and redirect to dash (protected)
+    const response = await apiRequest('login/signup', 'POST', { name, email, password });
+
+    // store token in memory and redirect to dash (protected)
     if (response.type === 'success' && response.token) {
       token.set(response.token);
-      goto('/dashboard');
+      const verification = await apiRequest("validation/token", "GET");
+      console.log("verification:::", verification);
+
+      if (verification.valid) {
+        goto("/dashboard");
+      } else {
+        logout();
+        errorMessage = "Received invalid token. Please try again.";
+      }
     } else {
       errorMessage = response.message || 'Sign up failed';
     }
@@ -80,6 +96,12 @@
 </div>
 
 <style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
   .container {
     display: flex;
     justify-content: center;
